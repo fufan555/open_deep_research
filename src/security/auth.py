@@ -29,13 +29,12 @@ async def get_current_user(authorization: str | None) -> Auth.types.MinimalUserD
         )
 
     # Parse the authorization header
-    try:
-        scheme, token = authorization.split()
-        assert scheme.lower() == "bearer"
-    except (ValueError, AssertionError):
+    parts = authorization.split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
         raise Auth.exceptions.HTTPException(
             status_code=401, detail="Invalid authorization header format"
         )
+    token = parts[1]
 
     # Ensure Supabase client is initialized
     if not supabase:
@@ -62,10 +61,11 @@ async def get_current_user(authorization: str | None) -> Auth.types.MinimalUserD
         return {
             "identity": user.id,
         }
-    except Exception as e:
-        # Handle any errors from Supabase
+    except Auth.exceptions.HTTPException:
+        raise
+    except Exception:
         raise Auth.exceptions.HTTPException(
-            status_code=401, detail=f"Authentication error: {str(e)}"
+            status_code=401, detail="Authentication failed"
         )
 
 
@@ -153,4 +153,7 @@ async def authorize_store(ctx: Auth.types.AuthContext, value: dict):
 
     # The "namespace" field for each store item is a tuple you can think of as the directory of an item.
     namespace: tuple = value["namespace"]
-    assert namespace[0] == ctx.user.identity, "Not authorized"
+    if namespace[0] != ctx.user.identity:
+        raise Auth.exceptions.HTTPException(
+            status_code=403, detail="Not authorized"
+        )

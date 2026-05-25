@@ -281,9 +281,7 @@ async def get_mcp_access_token(
                     token_data = await response.json()
                     return token_data
                 else:
-                    # Log error details for debugging
-                    response_text = await response.text()
-                    logging.error(f"Token exchange failed: {response_text}")
+                    logging.error(f"Token exchange failed with status {response.status}")
                     
     except Exception as e:
         logging.error(f"Error during token exchange: {e}")
